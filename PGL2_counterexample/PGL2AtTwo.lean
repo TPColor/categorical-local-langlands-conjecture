@@ -1,10 +1,25 @@
-import Mathlib
+import Mathlib.Algebra.CharP.Two
+import Mathlib.CategoryTheory.Shift.CommShift
+import Mathlib.CategoryTheory.Triangulated.Pretriangulated
+import Mathlib.Data.Fin.Tuple.Basic
+import Mathlib.FieldTheory.IsAlgClosed.Basic
+import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
+import Mathlib.LinearAlgebra.Matrix.SpecialLinearGroup
+import Mathlib.RingTheory.Ideal.Quotient.Operations
+import Mathlib.RingTheory.MvPolynomial.Homogeneous
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.NoncommRing
+import Mathlib.Tactic.Push
 
 /-!
-Key algebra of the PGL_2, l = 2 test for Fargues-Scholze I.10.2.
-Dual group SL_2 in characteristic two. `V^(1)` is the Frobenius twist of the plane,
+Selected algebraic steps in the PGL₂ counterexample to Fargues–Scholze I.10.2 at ℓ = 2.
+
+The dual group is SL₂ in characteristic two. `V^(1)` is the Frobenius twist of the plane,
 with basis `X 0 = x^2`, `X 1 = y^2`, so `Sym^m (V^(1))` = degree `m` forms in `X 0, X 1`.
-Rational cohomology is computed by Hochschild cochains: natural maps `SL_2(R)^n -> M(R)`.
+We use the Hochschild cochain model for rational cohomology, with cochains given by
+natural maps `SL_2(R)^n → M(R)`. The final categorical lemmas take the Ext bounds and
+nonvanishing results as hypotheses.
 -/
 
 open MvPolynomial CategoryTheory
@@ -32,8 +47,7 @@ theorem act_X0 (g : SL2 R) :
     act g (X 0) = C (g.1 0 0) ^ 2 * X 0 + C (g.1 1 0) ^ 2 * X 1 := by simp [act]
 theorem act_X1 (g : SL2 R) :
     act g (X 1) = C (g.1 0 1) ^ 2 * X 0 + C (g.1 1 1) ^ 2 * X 1 := by simp [act]
-theorem act_C (g : SL2 R) (r : R) : act g (C r) = C r := by
-  simpa [MvPolynomial.algebraMap_eq] using (act g).commutes r
+theorem act_C (g : SL2 R) (r : R) : act g (C r) = C r := by simp
 
 theorem mul_entry (g h : SL2 R) (i j : Fin 2) :
     (g * h).1 i j = g.1 i 0 * h.1 0 j + g.1 i 1 * h.1 1 j := by
@@ -152,7 +166,7 @@ theorem map_act {R S : Type u} [CommRing R] [CommRing S] (φ : R →+* S) (g : S
     MvPolynomial.map φ (act g p)
       = act (Matrix.SpecialLinearGroup.map φ g) (MvPolynomial.map φ p) := by
   induction p using MvPolynomial.induction_on with
-  | C a => simp [act_C]
+  | C a => simp
   | add p q hp hq => simp only [map_add, hp, hq]
   | mul_X p i hp =>
     simp only [map_mul, hp, map_X]
@@ -213,7 +227,7 @@ theorem top_aeval {n : ℕ} (c : Fin n → MvPolynomial (Fin (n + 1)) k)
     · obtain ⟨i, hi⟩ := hs
       refine top_J (Ideal.mem_of_dvd _ (Finset.dvd_prod_of_mem _ (Finset.mem_univ i)) ?_)
       exact Ideal.mem_of_dvd _ (pow_dvd_pow _ hi) (h2 i)
-    · push_neg at hs
+    · push Not at hs
       have hh : (∏ i, c i ^ e i).IsHomogeneous (∑ i, 1 * e i) :=
         IsHomogeneous.prod _ _ _ fun i _ => (h1 i).pow (e i)
       refine hh.coeff_eq_zero ?_
@@ -413,7 +427,7 @@ theorem trace_zero_iff_nilpotent {k : Type u} [Field k] [IsAlgClosed k] [CharP k
     rw [Matrix.trace_fin_two]
     linear_combination this + c * h2
 
-/-- The fourth power map is trivial to fourth order at the identity in characteristic two. -/
+/-- If `U ≡ 1` modulo `I`, then `U^(4r) ≡ 1` modulo `I^4` in characteristic two. -/
 theorem pow_four_mul_sub_one_mem {R : Type u} [CommRing R] (h2 : (2 : R) = 0) (I : Ideal R)
     (U : Matrix (Fin 2) (Fin 2) R) (hU : ∀ i j, (U - 1) i j ∈ I) (r : ℕ) (i j : Fin 2) :
     (U ^ (4 * r) - 1) i j ∈ I ^ 4 := by
@@ -445,16 +459,18 @@ end LieAlgebra
 
 section Formal
 open Pretriangulated Limits
+section Cone
 variable {C : Type*} [Category C] [Preadditive C] [HasZeroObject C] [HasShift C ℤ]
   [∀ n : ℤ, (shiftFunctor C n).Additive] [Pretriangulated C]
 
-/-- If `N = cone(K[-2] → K)` and `Ext^i(K,N)` is nonzero exactly for `i = 0,3,6,…`,
-then `Ext^(3m)(N,N) ≠ 0` for every `m`. -/
-theorem selfExt_ne_zero {K N : C} (t : K⟦(-2 : ℤ)⟧ ⟶ K) (i : K ⟶ N) (δ : N ⟶ K⟦(-2 : ℤ)⟧⟦(1 : ℤ)⟧)
+/-- The lift in Corollary 3.4 stays nonzero after precomposition with `i`,
+as needed in Corollary 4.3. -/
+theorem selfExt_comp_ne_zero {K N : C} (t : K⟦(-2 : ℤ)⟧ ⟶ K) (i : K ⟶ N)
+    (δ : N ⟶ K⟦(-2 : ℤ)⟧⟦(1 : ℤ)⟧)
     (hT : Triangle.mk t i δ ∈ distTriang C) (m : ℕ)
     (hv : ∃ v : K ⟶ N⟦(3 * m : ℤ)⟧, v ≠ 0)
     (h0 : ∀ w : K ⟶ N⟦(3 * m + 2 : ℤ)⟧, w = 0) :
-    ∃ v : N ⟶ N⟦(3 * m : ℤ)⟧, v ≠ 0 := by
+    ∃ w : N ⟶ N⟦(3 * m : ℤ)⟧, i ≫ w ≠ 0 := by
   obtain ⟨v, hv⟩ := hv
   have hz : t ≫ v = 0 := by
     apply (shiftFunctor C (2 : ℤ)).map_injective
@@ -466,9 +482,21 @@ theorem selfExt_ne_zero {K N : C} (t : K⟦(-2 : ℤ)⟧ ⟶ K) (i : K ⟶ N) (�
       ← cancel_mono ((shiftFunctorAdd' C (3 * m : ℤ) 2 (3 * m + 2) rfl).inv.app N)]
     simpa using this
   obtain ⟨w, hw⟩ := Triangle.yoneda_exact₂ _ hT v hz
-  refine ⟨w, ?_⟩
-  rintro rfl
-  exact hv (hw.trans comp_zero)
+  exact ⟨w, fun h => hv (hw.trans h)⟩
+
+/-- Nonvanishing in degree `3m` and vanishing in degree `3m + 2` for `Ext(K,N)`
+give a nonzero self-extension of the cone `N` in degree `3m`. -/
+theorem selfExt_ne_zero {K N : C} (t : K⟦(-2 : ℤ)⟧ ⟶ K) (i : K ⟶ N) (δ : N ⟶ K⟦(-2 : ℤ)⟧⟦(1 : ℤ)⟧)
+    (hT : Triangle.mk t i δ ∈ distTriang C) (m : ℕ)
+    (hv : ∃ v : K ⟶ N⟦(3 * m : ℤ)⟧, v ≠ 0)
+    (h0 : ∀ w : K ⟶ N⟦(3 * m + 2 : ℤ)⟧, w = 0) :
+    ∃ v : N ⟶ N⟦(3 * m : ℤ)⟧, v ≠ 0 := by
+  obtain ⟨w, hw⟩ := selfExt_comp_ne_zero t i δ hT m hv h0
+  exact ⟨w, fun h => hw (by rw [h, comp_zero])⟩
+
+end Cone
+
+variable {C : Type*} [Category C] [Preadditive C] [HasShift C ℤ]
 
 /-- An equivalence compatible with shifts cannot match a category in which all self-Ext are
 bounded above with one containing an object of unbounded self-Ext. -/
@@ -493,5 +521,6 @@ end PGL2AtTwo
 #print axioms PGL2AtTwo.ad_e
 #print axioms PGL2AtTwo.ad_f
 #print axioms PGL2AtTwo.pow_four_mul_sub_one_mem
+#print axioms PGL2AtTwo.selfExt_comp_ne_zero
 #print axioms PGL2AtTwo.selfExt_ne_zero
 #print axioms PGL2AtTwo.no_equivalence
