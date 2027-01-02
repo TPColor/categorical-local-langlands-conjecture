@@ -1,5 +1,9 @@
 # categorical-local-langlands-conjecture
 
-just the preprint for the fargues-scholze cllc counterexample is here rn; a less general version is true, which we'll import here soon ;)
+rational fargues-scholze categorical local langlands conjecture (x.1.4): true
+integral fargues-scholze categorical local langlands conjecture (i.10.2): false
+
+See preprints folder for the papers.
+I think the integral statement can be fixed for it to be true.
 
 we plan to make updates to the repo; the lean file only checks computations at the moment
